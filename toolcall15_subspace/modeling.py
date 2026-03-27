@@ -417,11 +417,16 @@ class OpenAICompatibleBackend:
         return AssistantTurn(content=content, tool_calls=tool_calls, raw_text=content, latency_seconds=latency)
 
 
-def messages_for_qwen(system_prompt: str, user_message: str) -> list[dict[str, Any]]:
+def messages_for_qwen(
+    system_prompt: str,
+    user_message: str,
+    reference_date: str = "2026-03-20",
+    reference_day: str = "Friday",
+) -> list[dict[str, Any]]:
     return [
         {
             "role": "system",
-            "content": f"{system_prompt}\n\nBenchmark context: today is 2026-03-20 (Friday). Use this date for any relative time request.",
+            "content": f"{system_prompt}\n\nBenchmark context: today is {reference_date} ({reference_day}). Use this date for any relative time request.",
         },
         {"role": "user", "content": user_message},
     ]

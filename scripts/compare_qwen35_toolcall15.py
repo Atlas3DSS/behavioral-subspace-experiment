@@ -15,7 +15,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from toolcall15_subspace.benchmark import SCENARIO_BY_ID
+from toolcall15_subspace import benchmark as main_benchmark
+from toolcall15_subspace import holdout_benchmark
 from toolcall15_subspace.modeling import ActivationRecorder, DirectHFBackend, InterventionSpec, OpenAICompatibleBackend
 from toolcall15_subspace.runner import RunArtifact, run_benchmark
 
@@ -26,6 +27,7 @@ DEFAULT_ATTN_LAYERS = [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59,
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run ToolCall-15 behavioral subspace experiments for Qwen3.5-27B.")
     parser.add_argument("--phase", choices=["direct", "openai", "combined"], default="direct")
+    parser.add_argument("--benchmark-set", choices=["main", "holdout"], default="main")
     parser.add_argument("--model-id", default="Qwen/Qwen3.5-27B")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--output-dir", default=None)
@@ -69,6 +71,10 @@ def resolve_layers(raw: str) -> list[int]:
 def resolve_scenario_ids(raw: str) -> list[str] | None:
     scenario_ids = [part.strip() for part in raw.split(",") if part.strip()]
     return scenario_ids or None
+
+
+def resolve_benchmark_module(name: str) -> Any:
+    return holdout_benchmark if name == "holdout" else main_benchmark
 
 
 def watch_module_name(target: str, layer: int) -> str:
@@ -228,6 +234,7 @@ def main() -> None:
     if args.phase in {"openai", "combined"} and not args.openai_base_url:
         raise SystemExit("--openai-base-url is required for --phase openai or --phase combined.")
     output_dir = resolve_output_dir(args.output_dir)
+    benchmark_module = resolve_benchmark_module(args.benchmark_set)
     scenario_ids = resolve_scenario_ids(args.scenario_ids)
     layers = resolve_layers(args.layers)
     watch_modules = [watch_module_name(args.watch_target, layer) for layer in layers]
@@ -237,7 +244,8 @@ def main() -> None:
         "model_id": args.model_id,
         "device": args.device,
         "phase": args.phase,
-        "scenario_ids": scenario_ids or list(SCENARIO_BY_ID.keys()),
+        "benchmark_set": args.benchmark_set,
+        "scenario_ids": scenario_ids or list(benchmark_module.SCENARIO_BY_ID.keys()),
         "layers": layers,
         "watch_target": args.watch_target,
         "channels_per_layer": args.channels_per_layer,
@@ -267,6 +275,7 @@ def main() -> None:
             watch_modules=watch_modules,
             scenario_ids=scenario_ids,
             progress=print,
+            benchmark_module=benchmark_module,
         )
         write_json(output_dir / "baseline_direct.json", artifact_to_json(baseline_direct))
         baseline_recorder.save_vectors(output_dir / "baseline_vectors.npz")
@@ -287,6 +296,7 @@ def main() -> None:
             model_label=f"{args.openai_model or args.model_id} openai",
             scenario_ids=scenario_ids,
             progress=print,
+            benchmark_module=benchmark_module,
         )
         write_json(output_dir / "baseline_openai.json", artifact_to_json(baseline_openai))
 
@@ -317,6 +327,7 @@ def main() -> None:
                 interventions=[spec],
                 scenario_ids=scenario_ids,
                 progress=print,
+                benchmark_module=benchmark_module,
             )
             delta = summarize_delta(baseline_direct, artifact)
             result = {

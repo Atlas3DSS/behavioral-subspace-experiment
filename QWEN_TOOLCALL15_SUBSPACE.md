@@ -42,6 +42,7 @@ Then compare direct vs harness:
 
 Useful flags:
 
+- `--benchmark-set holdout`
 - `--openai-base-url http://localhost:8000/v1 --openai-model Qwen/Qwen3.5-27B`
 - `--layers 3,7,11,15,19,23,27,31,35,39,43,47,51,55,59,63`
 - `--watch-target layer`
@@ -61,5 +62,6 @@ Notes:
 
 - The direct runner bootstraps a repo-local `.pydeps` overlay because the shared env did not have a recent enough `transformers` build for `qwen3_5`.
 - The direct runner also bootstraps `.fastdeps`, where the local `causal-conv1d` and `flash-linear-attention` packages live.
+- `--benchmark-set holdout` switches to a separate 15-task holdout battery (`HO-01` through `HO-15`) built to probe generalization beyond the original ToolCall-15 set.
 - Candidate channels are proposed from high-variance last-token activations on the first prefill pass.
 - Residual add directions are built from `tool-required categories (A/B/C/E) minus restraint/refusal category (D)` contrasts.

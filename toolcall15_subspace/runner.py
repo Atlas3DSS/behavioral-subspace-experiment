@@ -4,18 +4,14 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from toolcall15_subspace import benchmark as default_benchmark
 from toolcall15_subspace.benchmark import (
     ModelScenarioResult,
     ModelScoreSummary,
     ScenarioDefinition,
     ScenarioState,
-    SCENARIO_BY_ID,
-    SCENARIOS,
-    SYSTEM_PROMPT,
-    UNIVERSAL_TOOLS,
     ToolCallRecord,
     ToolResultRecord,
-    score_model_results,
 )
 from toolcall15_subspace.modeling import ActivationRecorder, InterventionSpec, encode_assistant_message, messages_for_qwen
 
@@ -53,15 +49,22 @@ def run_scenario_for_backend(
     watch_modules: list[str] | None = None,
     model_label: str = "unknown",
     max_turns: int = 8,
+    benchmark_module: Any = default_benchmark,
 ) -> ModelScenarioResult:
     state = ScenarioState()
-    messages = messages_for_qwen(SYSTEM_PROMPT, scenario.user_message)
+    messages = messages_for_qwen(
+        benchmark_module.SYSTEM_PROMPT,
+        scenario.user_message,
+        reference_date=benchmark_module.BENCHMARK_REFERENCE_DATE,
+        reference_day=benchmark_module.BENCHMARK_REFERENCE_DAY,
+    )
     trace_lines = ["assistant=starting"]
+    scenario_tools = [{"type": "function", "function": dict(tool["function"])} for tool in benchmark_module.UNIVERSAL_TOOLS]
     try:
         for turn_index in range(1, max_turns + 1):
             if recorder is not None:
                 recorder.set_context(scenario_id=scenario.id, category=scenario.category, turn=turn_index)
-            turn = backend.generate_turn(messages, tools=SCENARIOS_TOOLS, interventions=interventions, recorder=recorder, watch_modules=watch_modules)
+            turn = backend.generate_turn(messages, tools=scenario_tools, interventions=interventions, recorder=recorder, watch_modules=watch_modules)
             state.assistant_messages.append(turn.content)
             messages.append(encode_assistant_message(turn))
             trace_lines.append(f"assistant_turn_{turn_index}={turn.content or '[tool_calls_only]'}")
@@ -119,8 +122,9 @@ def run_benchmark(
     watch_modules: list[str] | None = None,
     scenario_ids: list[str] | None = None,
     progress: Callable[[str], None] | None = None,
+    benchmark_module: Any = default_benchmark,
 ) -> RunArtifact:
-    selected = [SCENARIO_BY_ID[scenario_id] for scenario_id in scenario_ids] if scenario_ids else SCENARIOS
+    selected = [benchmark_module.SCENARIO_BY_ID[scenario_id] for scenario_id in scenario_ids] if scenario_ids else benchmark_module.SCENARIOS
     results: list[ModelScenarioResult] = []
     for scenario in selected:
         if progress:
@@ -132,9 +136,10 @@ def run_benchmark(
             recorder=recorder,
             watch_modules=watch_modules,
             model_label=model_label,
+            benchmark_module=benchmark_module,
         )
         results.append(result)
-    summary = score_model_results(results)
+    summary = benchmark_module.score_model_results(results)
     activation_records = [record_to_dict(record) for record in (recorder.records if recorder else [])]
     return RunArtifact(summary=summary, scenario_results=results, activation_records=activation_records)
 
@@ -150,6 +155,3 @@ def record_to_dict(record: Any) -> dict[str, Any]:
         "vector_key": record.vector_key,
         "context": record.context,
     }
-
-
-SCENARIOS_TOOLS = [{"type": "function", "function": dict(tool["function"])} for tool in UNIVERSAL_TOOLS]

@@ -7,6 +7,7 @@ The current focus is ToolCall-15:
 - run Qwen directly through Hugging Face so hidden states can be recorded and intervened on
 - compare that direct path against an OpenAI-compatible harness path
 - search for local channel and residual interventions that change benchmark behavior
+- evaluate those interventions on a separate 15-task holdout set to check generalization
 
 ## Why This Repo Exists
 
@@ -35,6 +36,7 @@ These are the speed and workflow utilities that make the experiment practical:
 
 - `toolcall15_subspace/`
   - benchmark port, runtime, model backends, activation recorder, interventions, and runner
+  - includes both the original ToolCall-15 port and a separate 15-task holdout set
 - `scripts/compare_qwen35_toolcall15.py`
   - main experiment entrypoint
   - supports `direct`, `openai`, and `combined` phases
@@ -75,6 +77,14 @@ Run the full single-GPU workflow:
 
 ```bash
 scripts/run_toolcall15_project.sh
+```
+
+Run the 15-task holdout set instead of the original ToolCall-15 battery:
+
+```bash
+/home/orwel/dev_genius/venv/bin/python scripts/compare_qwen35_toolcall15.py \
+  --phase direct \
+  --benchmark-set holdout
 ```
 
 ## Notes

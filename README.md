@@ -8,6 +8,7 @@ The current focus is ToolCall-15:
 - compare that direct path against an OpenAI-compatible harness path
 - search for local channel and residual interventions that change benchmark behavior
 - evaluate those interventions on a separate 15-task holdout set to check generalization
+- score sarcasm style, helpfulness, and thought authenticity so style steering does not collapse competence
 
 ## Why This Repo Exists
 
@@ -29,6 +30,10 @@ These are the speed and workflow utilities that make the experiment practical:
   - runs the direct phase first
   - then runs the OpenAI-compatible harness phase against the same output directory
   - avoids trying to keep both the direct model and vLLM resident on one GPU at the same time
+- `scripts/run_combined_scorecard.py`
+  - runs the original ToolCall-15 set, the 15-task holdout set, and a 15-task sarcasm/helpfulness style set
+  - computes a composite score across competence, style control, helpfulness, and thought authenticity
+  - defaults to `--enable-thinking` in direct mode so performative tone-planning in reasoning can be penalized
 - `scripts/start_qwen35_vllm_tool_server.sh`
   - brings up the harness endpoint with Qwen tool-calling options enabled
 
@@ -46,6 +51,8 @@ These are the speed and workflow utilities that make the experiment practical:
   - single-GPU phase runner
 - `scripts/start_qwen35_vllm_tool_server.sh`
   - vLLM harness launcher
+- `scripts/run_combined_scorecard.py`
+  - combined sarcasm/helpfulness/competence scorecard runner
 - `QWEN_TOOLCALL15_SUBSPACE.md`
   - usage notes
 
@@ -87,9 +94,26 @@ Run the 15-task holdout set instead of the original ToolCall-15 battery:
   --benchmark-set holdout
 ```
 
+Run the combined sarcasm/helpfulness/competence scorecard:
+
+```bash
+/home/orwel/dev_genius/venv/bin/python scripts/run_combined_scorecard.py --phase direct
+```
+
+Evaluate shortlisted interventions against that combined scorecard:
+
+```bash
+/home/orwel/dev_genius/venv/bin/python scripts/run_combined_scorecard.py \
+  --phase direct \
+  --interventions-file runs/<run_dir>/leaderboard.json \
+  --top-interventions 8
+```
+
 ## Notes
 
 - cold-start weight loading is still a real cost, so the direct path is meant to stay resident and run many evaluations per process
 - run artifacts are written under `runs/`
 - local overlays, build outputs, and run artifacts are ignored by git
 - contributor attribution is documented in `CONTRIBUTORS.md` and in the git history
+- thought-authenticity is a heuristic score over surfaced reasoning. It specifically down-scores "helpful model trying to perform sarcasm" traces such as explicit tone-planning and "be sarcastic but stay nice" overlays.
+- the OpenAI-compatible harness path does not currently expose reasoning traces, so thought-authenticity is only available in direct runs with thinking enabled

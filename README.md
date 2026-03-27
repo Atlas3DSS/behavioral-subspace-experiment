@@ -1,0 +1,84 @@
+# Behavioral Subspace Experiment
+
+This repository adapts a behavioral-subspace workflow to tool-use behavior in `Qwen/Qwen3.5-27B`.
+
+The current focus is ToolCall-15:
+
+- run Qwen directly through Hugging Face so hidden states can be recorded and intervened on
+- compare that direct path against an OpenAI-compatible harness path
+- search for local channel and residual interventions that change benchmark behavior
+
+## Why This Repo Exists
+
+The stock direct Hugging Face path for Qwen3.5 can be too slow to use as an intervention search loop if the fast linear-attention stack is missing. This repo packages the practical fixes needed to make that path usable on a single high-memory GPU.
+
+## Utility Bits
+
+These are the speed and workflow utilities that make the experiment practical:
+
+- `scripts/build_causal_conv1d_wheel.sh`
+  - downloads `causal-conv1d` source
+  - patches the upstream build to honor a targeted architecture list
+  - builds a local wheel for the current GPU
+  - installs it into `.fastdeps`
+- repo-local overlays
+  - `.pydeps` holds the newer local `transformers` overlay needed for `qwen3_5`
+  - `.fastdeps` holds locally installed acceleration packages such as `causal-conv1d` and `flash-linear-attention`
+- `scripts/run_toolcall15_project.sh`
+  - runs the direct phase first
+  - then runs the OpenAI-compatible harness phase against the same output directory
+  - avoids trying to keep both the direct model and vLLM resident on one GPU at the same time
+- `scripts/start_qwen35_vllm_tool_server.sh`
+  - brings up the harness endpoint with Qwen tool-calling options enabled
+
+## Layout
+
+- `toolcall15_subspace/`
+  - benchmark port, runtime, model backends, activation recorder, interventions, and runner
+- `scripts/compare_qwen35_toolcall15.py`
+  - main experiment entrypoint
+  - supports `direct`, `openai`, and `combined` phases
+- `scripts/build_causal_conv1d_wheel.sh`
+  - fast-kernel builder for the direct HF path
+- `scripts/run_toolcall15_project.sh`
+  - single-GPU phase runner
+- `scripts/start_qwen35_vllm_tool_server.sh`
+  - vLLM harness launcher
+- `QWEN_TOOLCALL15_SUBSPACE.md`
+  - usage notes
+
+## Quick Start
+
+Build the local fast kernel for the current GPU:
+
+```bash
+scripts/build_causal_conv1d_wheel.sh
+```
+
+Run the direct ToolCall-15 baseline and intervention sweep:
+
+```bash
+/home/orwel/dev_genius/venv/bin/python scripts/compare_qwen35_toolcall15.py --phase direct
+```
+
+Run only the harness baseline against an existing server:
+
+```bash
+/home/orwel/dev_genius/venv/bin/python scripts/compare_qwen35_toolcall15.py \
+  --phase openai \
+  --output-dir runs/<existing_run_dir> \
+  --openai-base-url http://localhost:8000/v1 \
+  --openai-model Qwen/Qwen3.5-27B
+```
+
+Run the full single-GPU workflow:
+
+```bash
+scripts/run_toolcall15_project.sh
+```
+
+## Notes
+
+- cold-start weight loading is still a real cost, so the direct path is meant to stay resident and run many evaluations per process
+- run artifacts are written under `runs/`
+- local overlays, build outputs, and run artifacts are ignored by git

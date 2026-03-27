@@ -82,3 +82,4 @@ scripts/run_toolcall15_project.sh
 - cold-start weight loading is still a real cost, so the direct path is meant to stay resident and run many evaluations per process
 - run artifacts are written under `runs/`
 - local overlays, build outputs, and run artifacts are ignored by git
+- contributor attribution is documented in `CONTRIBUTORS.md` and in the git history

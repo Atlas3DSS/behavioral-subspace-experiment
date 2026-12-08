@@ -117,3 +117,7 @@ Evaluate shortlisted interventions against that combined scorecard:
 - contributor attribution is documented in `CONTRIBUTORS.md` and in the git history
 - thought-authenticity is a heuristic score over surfaced reasoning. It specifically down-scores "helpful model trying to perform sarcasm" traces such as explicit tone-planning and "be sarcastic but stay nice" overlays.
 - the OpenAI-compatible harness path does not currently expose reasoning traces, so thought-authenticity is only available in direct runs with thinking enabled
+
+---
+
+*Open frontier questions & prior-art calls: [nulspec.com/questions](https://nulspec.com/questions/) · Minimal Viable Corpus v1.1 (`btih:6bb952396faccd6d30d9b3e5b76d51b30582cc0b`) — pointers to earlier work or concrete counterexamples are welcome.*
